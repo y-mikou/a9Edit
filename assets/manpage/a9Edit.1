@@ -1,17 +1,49 @@
 .TH A9EDIT 1 "version 2.0.0"
 .SH NAME
-a9Edit \- a simple text editor
+a9Edit \- a terminal text editor with Japanese typesetting features
 .SH SYNOPSIS
-\fBa9Edit\fP [\fIOPTIONS\fP]... [\fIARGUMENTS\fP]...
+\fBa9Edit\fP [\fIOPTIONS\fP]... [\fIFILE\fP]...
 .SH DESCRIPTION
-a9Edit is a simple text editor inspired by MS-DOS edit.
+a9Edit is a terminal text editor based on Microsoft Edit (inspired by MS-DOS
+Edit), extended with selection latch, full-width wrap column control,
+collapsed ruby and emphasis display, and forbidden-character warnings.
 .SH EDITING
-a9Edit is an interactive mode-less editor. Use F10 to access the menus.
+a9Edit is an interactive modeless editor. Use \fBF10\fP to access the menus.
+.TP
+\fBAlt+L\fP
+Start selection latch at the current cursor position. Move with arrow keys,
+\fBHome\fP, \fBEnd\fP, \fBPageUp\fP, or \fBPageDown\fP to adjust the selection.
+Press \fBEnter\fP to finish latching while keeping the selection, or \fBEsc\fP
+to clear both the latch and the selection.
+.TP
+\fBAlt+R\fP
+Toggle raw markup editing for ruby and emphasis annotations on the current
+wrapped line (requires \fB\-\-styled\fP).
+.TP
+\fBAlt+Z\fP
+Toggle word wrap. When re-enabled, the width given by \fB\-\-wrap\fP is used.
 .SH ARGUMENTS
 .TP
 \fIFILE\fP
-The file to open.
+The file (or directory) to open. If standard input is piped, its contents are
+opened in a new document.
 .SH OPTIONS
+.TP
+\fB\-\-wrap=\fP\fIN\fP
+Wrap display lines at \fIN\fP full-width characters (two half-width columns
+count as one full-width character). \fIN\fP must be a positive integer.
+Do not put a space between \fB\-\-wrap\fP and \fIN\fP.
+This only affects display and does not insert newlines when saving.
+.TP
+\fB\-\-styled\fP
+Collapse ruby (U+FF5C \fIbase\fP U+300A \fIreading\fP U+300B) and emphasis
+(U+300A U+300A \fIbase\fP U+300B U+300B) markup so only the base text is shown
+in yellow. Moving the cursor onto the base text shows its reading or emphasis
+indicator in the message bar.
+.TP
+\fB\-\-forbidden\-disp\fP
+Highlight forbidden-character candidates configured in \fIsettings.json\fP and
+split ruby bases when word wrap is enabled. Requires \fB\-\-styled\fP.
 .TP
 \fB\-g\fP, \fB\-\-goto\fP \fIFILE:LINE[:CHARACTER]\fP
 Open a file at the specified line and character position.
@@ -23,6 +55,17 @@ Print the help message.
 .TP
 \fB\-v\fP, \fB\-\-version\fP
 Print the version number.
+.TP
+\fB\-\-\fP
+Treat all remaining arguments as file names.
+.SH FILES
+.TP
+\fI$XDG_CONFIG_HOME/a9Edit/settings.json\fP (default: \fI~/.config/a9Edit/settings.json\fP)
+User configuration file on Linux, supporting \fBfiles.associations\fP and
+\fBforbidden\fP rules.
+.TP
+\fI~/Library/Application Support/a9Edit/settings.json\fP
+User configuration file on macOS.
 .SH COPYRIGHT
 Copyright \(co Microsoft Corporation.
 .br
