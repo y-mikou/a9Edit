@@ -94,13 +94,7 @@ impl Settings {
 fn parse_forbidden(value: &json::Value<'_>) -> apperr::Result<ForbiddenRules> {
     let object =
         value.as_object().ok_or(apperr::Error::SettingsInvalid("forbidden: expected an object"))?;
-    let mut rules = match object.get("preset") {
-        None => ForbiddenRules::default(),
-        Some(value) if value.as_str() == Some("bugs_alert") => ForbiddenRules::bugs_alert(),
-        Some(_) => {
-            return Err(apperr::Error::SettingsInvalid("forbidden.preset: expected bugs_alert"));
-        }
-    };
+    let mut rules = ForbiddenRules::default();
     for (key, target, error) in [
         ("line_start", &mut rules.line_start, "forbidden.line_start: expected a string"),
         ("line_end", &mut rules.line_end, "forbidden.line_end: expected a string"),
@@ -175,7 +169,6 @@ fn parse_forbidden(value: &json::Value<'_>) -> apperr::Result<ForbiddenRules> {
     }
     if object.iter().any(|(key, _)| {
         ![
-            "preset",
             "line_start",
             "line_end",
             "paragraph_start_allowed",
@@ -254,19 +247,37 @@ mod tests {
         assert!(example.line_start.contains('、'));
         assert!(example.line_end.contains('（'));
         assert!(example.paragraph_start_allowed.contains('「'));
+        assert!(example.line_start.contains('ー'));
+        assert!(example.line_end.contains('〝'));
+        assert!(example.wrapped_brackets.contains('<'));
+        assert!(example.line_start_second.contains('。'));
+        assert!(example.line_end_second.contains('「'));
+        assert_eq!(example.min_last_line_width, 6);
+        assert!(example.warn_odd_halfwidth);
+        assert!(example.warn_ruby_overflow);
     }
 
     #[test]
-    fn forbidden_bugs_alert_settings_apply_overrides() {
-        let parsed =
-            rules(r#"{"preset":"bugs_alert","line_start_second":"","warn_odd_halfwidth":false}"#)
-                .unwrap();
+    fn forbidden_settings_read_extended_rules() {
+        let parsed = rules(
+            r#"{
+            "wrapped_brackets":"〈",
+            "line_start_second":"。",
+            "line_end_second":"「",
+            "wrap_boundaries_only":true,
+            "min_last_line_width":6,
+            "warn_odd_halfwidth":true,
+            "warn_ruby_overflow":true
+        }"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.wrapped_brackets, "〈");
+        assert_eq!(parsed.line_start_second, "。");
+        assert_eq!(parsed.line_end_second, "「");
         assert!(parsed.wrap_boundaries_only);
-        assert!(parsed.wrapped_brackets.contains('<'));
-        assert!(parsed.line_start_second.is_empty());
-        assert!(!parsed.warn_odd_halfwidth);
-        assert!(parsed.warn_ruby_overflow);
         assert_eq!(parsed.min_last_line_width, 6);
+        assert!(parsed.warn_odd_halfwidth);
+        assert!(parsed.warn_ruby_overflow);
     }
 
     #[test]
@@ -285,7 +296,6 @@ mod tests {
             r#"{"line_start":"\n"}"#,
             r#"{"inseparable":["a\nb"]}"#,
             r#"{"line_strat":"、"}"#,
-            r#"{"preset":"unknown"}"#,
             r#"{"min_last_line_width":1.5}"#,
             r#"{"min_last_line_width":-1}"#,
             r#"{"warn_ruby_overflow":"true"}"#,

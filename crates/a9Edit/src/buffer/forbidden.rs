@@ -27,22 +27,6 @@ pub struct ForbiddenRules {
 }
 
 impl ForbiddenRules {
-    pub fn bugs_alert() -> Self {
-        Self {
-            line_start: "、。）」』】〕〉》｝ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ゛゜〟！？!?"
-                .into(),
-            line_end: "「『（【〔〈《｛〝".into(),
-            wrapped_brackets: "()[]{}<>（）［］｛｝〈〉《》「」『』【】〔〕〖〗〘〙〚〛".into(),
-            line_start_second: "。）」』】〕〉》｝〟！？!?".into(),
-            line_end_second: "「『（【〔〈《｛〝。）」』】〕〉》｝〟！？!?".into(),
-            wrap_boundaries_only: true,
-            min_last_line_width: 6,
-            warn_odd_halfwidth: true,
-            warn_ruby_overflow: true,
-            ..Self::default()
-        }
-    }
-
     pub fn validate(&self) -> Result<(), &'static str> {
         fn printable(text: &str) -> bool {
             text.chars().all(|ch| {

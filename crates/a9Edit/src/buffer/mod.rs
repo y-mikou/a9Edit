@@ -4907,7 +4907,19 @@ mod tests {
     }
 
     #[test]
-    fn forbidden_bugs_alert_preset_checks_display_rows_and_ruby() {
+    fn forbidden_extended_rules_check_display_rows_and_ruby() {
+        let rules = Rc::new(ForbiddenRules {
+            line_start: "。ー".into(),
+            line_end: "（〝".into(),
+            wrapped_brackets: "〈".into(),
+            line_start_second: "。".into(),
+            line_end_second: "「".into(),
+            wrap_boundaries_only: true,
+            min_last_line_width: 6,
+            warn_odd_halfwidth: true,
+            warn_ruby_overflow: true,
+            ..Default::default()
+        });
         for (source, offset, expected) in [
             ("「あい。", 0, "行末2文字目禁則"),
             ("「あい。", "「あい".len(), "行頭2文字目禁則"),
@@ -4919,7 +4931,7 @@ mod tests {
             ("あ｜漢《かんじ》", "あ｜".len(), "ルビの読み"),
         ] {
             let mut buf = forbidden_buffer(source, 2, &[]);
-            buf.set_forbidden_rules(Some(Rc::new(ForbiddenRules::bugs_alert())));
+            buf.set_forbidden_rules(Some(rules.clone()));
             buf.cursor_move_to_offset(offset);
             let warning = buf.forbidden_warning_at_cursor();
             assert!(
@@ -4929,7 +4941,7 @@ mod tests {
         }
 
         let mut buf = forbidden_buffer("。（", 2, &[]);
-        buf.set_forbidden_rules(Some(Rc::new(ForbiddenRules::bugs_alert())));
+        buf.set_forbidden_rules(Some(rules.clone()));
         let start = buf.goto_line_start(buf.cursor, 0);
         assert!(buf.forbidden_line_warnings(start).is_empty());
     }
