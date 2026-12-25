@@ -95,7 +95,7 @@
 
 - 折り返しは表示上のみの処理で、保存する本文に改行は追加しません。
 - `View` メニューの折り返し項目（`Alt+Z`）で有効・無効を切り替えられます。`--wrap=20` 指定時はメニューに `(20)` が表示されます。
-- 禁則対象の警告は、次の「[禁則候補の警告表示と設定ファイル](#禁則候補の警告表示と設定ファイル)」と組み合わせて利用します。
+- 禁則対象の警告は、次の「[禁則候補の警告表示](#禁則候補の警告表示)」と組み合わせて利用します。
 
 <details>
 <summary>詳細仕様（折り返し）</summary>
@@ -133,9 +133,9 @@
 
 </details>
 
-### 禁則候補の警告表示と設定ファイル
+### 禁則候補の警告表示
 
-禁則処理を受け入れずに文章を調整するため、折り返し位置に現れた禁則候補やルビ母字の分断をリアルタイムで警告します。本文や折り返し位置を自動で書き換える機能ではありません。
+`--styled --forbidden-disp` を指定して起動したときの機能です。禁則処理を受け入れずに文章を調整するため、折り返し位置に現れた禁則候補やルビ母字の分断をリアルタイムで警告します。本文や折り返し位置を自動で書き換える機能ではありません。
 
 #### 表示される条件
 
@@ -146,42 +146,8 @@
 | 指定あり | なし | 任意 | なし |
 | なし | 任意 | 任意 | なし |
 
-> `settings.json` の `forbidden` を省略した場合でも、`--styled --forbidden-disp` 指定かつ折り返し有効なら、ルビ母字の分離警告だけは表示されます。
-
-#### 設定項目の意味
-
-| キー | 型 | 意味 |
-| --- | --- | --- |
-| `line_start` | 文字列 | 表示上の行頭に置けない文字 |
-| `line_end` | 文字列 | 表示上の行末に置けない文字 |
-| `paragraph_start_allowed` | 文字列 | `line_start` に含まれていても、段落（論理行）の先頭では許可する文字 |
-| `inseparable` | 文字列の配列 | 折り返し位置で分離してはいけない文字列（各 2 文字以上） |
-
-#### 設定ファイルの場所
-
-| OS | 保存先 |
-| --- | --- |
-| Windows | `%APPDATA%\a9Edit\settings.json` |
-| macOS | `~/Library/Application Support/a9Edit/settings.json` |
-| Linux | `$XDG_CONFIG_HOME/a9Edit/settings.json`（未設定時は `~/.config/a9Edit/settings.json`） |
-
-`File` → `Preferences` からも編集できます。設定を変更したら **再起動** すると反映されます。  
-新規ファイルをメニューから開いた場合は、[settings.example.json](settings.example.json) の内容が雛形として使われます。
-
-#### 設定例
-
-既存の `settings.json` に `forbidden` オブジェクトを追加します（`files.associations` などと同階層）。
-
-```json
-{
-  "forbidden": {
-    "line_start": "。、）］｝」』",
-    "line_end": "（［｛「『",
-    "paragraph_start_allowed": "（［｛「『",
-    "inseparable": ["……", "――"]
-  }
-}
-```
+> `settings.json` の `forbidden` を省略した場合でも、`--styled --forbidden-disp` 指定かつ折り返し有効なら、ルビ母字の分離警告だけは表示されます。  
+> 設定方法や各キーの詳細は下の「[設定ファイル（settings.json）](#設定ファイルsettingsjson)」を参照してください。
 
 <details>
 <summary>詳細仕様（禁則候補の警告表示）</summary>
@@ -191,11 +157,129 @@
 - 判定はルビ・圏点の母字に対して行い、非表示の記号や読みは含めません。
 - `inseparable` は重なって出現する場合もチェックします。
 - 端末が指定幅より狭い場合は、実際の画面幅での折り返し位置に従って警告します。
-- 各文字列を空にするか `inseparable` を空配列にすると、その項目のチェックを無効にできます。
-- 不正な型、未定義キー、制御文字・改行を含む設定、表示上 2 文字未満の `inseparable` はエラーとして通知されます。
-- 旧版から設定を引き継ぐ場合は、従来の保存先から上記の保存先へ `settings.json` をコピーしてください。
 
 </details>
+
+---
+
+## 設定ファイル（`settings.json`）
+
+起動時に読み込まれる JSON 設定ファイルです。ファイル名は `settings.json`（末尾に `s` が付きます）です。
+
+### 配置場所
+
+| OS | 保存先 |
+| --- | --- |
+| Linux（その他 Unix） | `$XDG_CONFIG_HOME/a9Edit/settings.json`（未設定時は `~/.config/a9Edit/settings.json`） |
+| macOS（iOS） | `~/Library/Application Support/a9Edit/settings.json` |
+| Windows | `%APPDATA%\a9Edit\settings.json` |
+
+- 設定ファイルは起動時に**自動作成されません**。上記の場所に自分で配置するか、メニューの **`File` → `Preferences`** から開いて保存してください。
+- ファイルが空（または新規）の状態で `File` → `Preferences` から開くと、[settings.example.json](settings.example.json) の内容が雛形として入力されます。
+- 設定を変更・保存したら、**a9Edit を再起動**すると反映されます。
+- 旧版から設定を引き継ぐ場合は、従来の保存先から上記の保存先へ `settings.json` をコピーしてください。
+
+### `settings.example.json` との関係
+
+| ファイル | 役割 | 直接編集して反映されるか |
+| --- | --- | :---: |
+| **`settings.json`**（上記 OS 設定ディレクトリ） | **実行時に読み込まれる実設定** | 再起動で反映 |
+| **`settings.example.json`**（リポジトリ直下） | **`File` → `Preferences` で新規作成するときの初期テンプレート（見本）** | 反映されない（ビルド時にバイナリへ埋め込み） |
+
+- 実行時に参照されるのは **`settings.json` だけ**で、`settings.example.json` の内容と合算（マージ）されることはありません。
+- ご自身の設定を変更したい場合は、`settings.example.json` ではなく **`settings.json`** を編集してください。
+
+### トップレベル要素
+
+ルートは JSON オブジェクト（`{ ... }`）で、指定できる要素は次の 2 つです（どちらも任意）。
+
+| 要素名 | 型 | 役割 |
+| --- | --- | --- |
+| `files.associations` | オブジェクト | ファイル名パターンごとの**シンタックスハイライト（言語モード）**を指定 |
+| `forbidden` | オブジェクト | `--styled --forbidden-disp` かつ折り返し有効時の**禁則警告ルール**を指定 |
+
+### `files.associations`（言語モードの対応付け）
+
+ファイル名パターン（glob）と、組み込みの言語 ID の対応を指定します。
+
+- **開ける拡張子を制限する設定ではありません**。空（`{}`）のままでも、どの拡張子のファイルも開けます。
+- **影響するのはシンタックスハイライト（色分け）だけです**。文字コード・改行コード・インデント幅・折り返し・ルビ表示・禁則警告の動作には影響しません。
+- キーに `/` を含まない場合は自動的に `**/` が先頭に付きます（例: `"*.note"` → `"**/*.note"`）。
+- 日本語の文章作成だけで色分けが不要なら、`{}` のまま（または要素ごと省略）で問題ありません。
+
+言語モードは次の優先順位で決まります。
+
+1. ステータスバー左端の言語ボタンから手動で選んだ言語
+2. `settings.json` の `files.associations` に一致する言語
+3. 組み込みの既定ルール（例: `.md` → Markdown、`.json` → JSON）
+4. いずれにも一致しない場合は **`Plain Text`**（色分けなし）
+
+```json
+{
+  "files.associations": {
+    "*.note": "markdown",
+    "*.h": "c"
+  }
+}
+```
+
+<details>
+<summary>指定できる言語 ID 一覧（全 27 種）</summary>
+
+存在しない言語 ID や文字列以外の値を指定するとエラーになります。
+
+`c`, `cpp`, `csharp`, `diff`, `fsharp`, `git-commit`, `git-rebase`, `go`, `ignore`, `java`, `javascript`, `json`, `lsh`, `lua`, `markdown`, `odin`, `powershell`, `properties`, `python`, `ruby`, `rust`, `shellscript`, `sql`, `toml`, `xml`, `yaml`, `zig`
+
+</details>
+
+### `forbidden`（禁則候補の警告ルール）
+
+| 要素名 | 型 | 既定値 | 説明 |
+| --- | --- | --- | --- |
+| `line_start` | 文字列 | `""` | **行頭禁則**の文字。表示上の行頭に置かれたときに警告します。`""` で無効 |
+| `line_end` | 文字列 | `""` | **行末禁則**の文字。表示上の行末に置かれたときに警告します。`""` で無効 |
+| `paragraph_start_allowed` | 文字列 | `""` | `line_start` に含まれていても、**段落（実際の改行後・先頭行）の始まりでは許可**する文字（例: かぎ括弧 `「` など） |
+| `inseparable` | 文字列の配列 | `[]` | **分離禁止**の文字列。折り返し位置をまたいで分断されたときに文字列全体を警告します。`[]` で無効 |
+
+#### 警告対象の追加・除外
+
+`settings.example.json` の内容は強制ではなく、`settings.json` に書かれた内容だけが有効になります。
+
+| やりたいこと | `settings.json` の編集方法 |
+| --- | --- |
+| 独自の文字・文字列を警告対象に足す | `line_start` / `line_end` / `inseparable` に追記する |
+| 警告させたくない文字を外す | `line_start` / `line_end` / `inseparable` から該当する文字・項目を削除する |
+| 段落先頭（改行後・1 行目）だけ許可する | `line_start` に残したまま、`paragraph_start_allowed` にその文字を入れる |
+| 特定のルールをまるごと無効にする | その値を空（`""` や `[]`）にするか、キーごと削除する |
+| 設定による禁則警告をすべて無効にする | `forbidden` オブジェクトごと削除する |
+
+> **例外**: 「ルビの母字が行境界で分離したときの警告」だけは `settings.json` の設定に関係なく自動表示されます（無効にするには `--forbidden-disp` を外すか、折り返しを無効にしてください）。
+
+<details>
+<summary>設定がエラーになる条件</summary>
+
+- `forbidden` 内に上記 4 つ以外の未定義キーがある
+- 値が期待される型と異なる（例: `line_start` に数値、`inseparable` に文字列単体）
+- 制御文字・改行・不可視文字（ゼロ幅スペース、BOM、双方向制御文字など）を含む
+- `inseparable` の各要素が**表示上 2 文字（2 書記素クラスタ）未満**である（空文字・1 文字・結合文字で 1 文字扱いになる `"か\u3099"` など）
+
+</details>
+
+### 設定例
+
+```json
+{
+  "files.associations": {},
+  "forbidden": {
+    "line_start": "。、）］｝」』",
+    "line_end": "（［｛「『",
+    "paragraph_start_allowed": "（［｛「『",
+    "inseparable": ["……", "――"]
+  }
+}
+```
+
+より多くの約物・括弧を含めた雛形は [settings.example.json](settings.example.json) にあります。
 
 ---
 
