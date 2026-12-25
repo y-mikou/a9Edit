@@ -6,9 +6,10 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use a9edit::buffer::{RcTextBuffer, TextBuffer};
+use a9edit::buffer::TextBuffer;
 use a9edit::helpers::{CoordType, Point};
 use a9edit::lsh::{FILE_ASSOCIATIONS, Language, process_file_associations};
+use a9edit::tui::{RcTextBufferView, TextBufferView};
 use a9edit::{path, sys};
 
 use crate::apperr;
@@ -16,7 +17,7 @@ use crate::settings::Settings;
 use crate::state::DisplayablePathBuf;
 
 pub struct Document {
-    pub buffer: RcTextBuffer,
+    pub view: RcTextBufferView,
     pub path: Option<PathBuf>,
     pub dir: Option<DisplayablePathBuf>,
     pub filename: String,
@@ -31,7 +32,7 @@ impl Document {
         let mut file = DocumentManager::open_for_writing(path)?;
 
         {
-            let mut tb = self.buffer.borrow_mut();
+            let mut tb = self.view.buffer.borrow_mut();
             tb.write_file(&mut file)?;
         }
 
@@ -51,7 +52,7 @@ impl Document {
         let mut file = DocumentManager::open_for_reading(path)?;
 
         {
-            let mut tb = self.buffer.borrow_mut();
+            let mut tb = self.view.buffer.borrow_mut();
             tb.read_file(&mut file, encoding)?;
         }
 
@@ -70,7 +71,11 @@ impl Document {
         self.dir = Some(DisplayablePathBuf::from_path(dir));
         self.path = Some(path);
 
-        self.buffer.borrow_mut().set_ruler(if self.filename == "COMMIT_EDITMSG" { 72 } else { 0 });
+        self.view.buffer.borrow_mut().set_ruler(if self.filename == "COMMIT_EDITMSG" {
+            72
+        } else {
+            0
+        });
         self.update_language();
     }
 
@@ -85,7 +90,7 @@ impl Document {
     }
 
     fn update_language(&mut self) {
-        self.buffer.borrow_mut().set_language(self.get_language());
+        self.view.buffer.borrow_mut().set_language(self.get_language());
     }
 
     fn get_language(&self) -> Option<&'static Language> {
@@ -96,7 +101,7 @@ impl Document {
         if let Some(path) = &self.path {
             let settings = Settings::borrow();
             if let Some(lang) = process_file_associations(&settings.file_associations, path) {
-                return Some(lang);
+                return lang;
             }
             if let Some(lang) = process_file_associations(FILE_ASSOCIATIONS, path) {
                 return Some(lang);
@@ -110,7 +115,7 @@ impl Document {
     /// A negative line counts backwards from the end
     /// of the document, e.g. -1 is the last line.
     pub fn cursor_move_to_goto(&self, goto: Point) {
-        let mut tb = self.buffer.borrow_mut();
+        let mut tb = self.view.buffer.borrow_mut();
         let x = goto.x.saturating_sub(1);
         let y = if goto.y < 0 {
             tb.logical_line_count().saturating_add(goto.y)
@@ -133,7 +138,7 @@ impl DocumentManager {
     pub fn set_styled(&mut self, enabled: bool) {
         self.styled = enabled;
         for doc in &self.list {
-            let mut tb = doc.buffer.borrow_mut();
+            let mut tb = doc.view.buffer.borrow_mut();
             tb.set_ruby_display(enabled);
             tb.set_forbidden_display(self.forbidden_display && enabled);
         }
@@ -142,14 +147,14 @@ impl DocumentManager {
     pub fn set_forbidden_display(&mut self, enabled: bool) {
         self.forbidden_display = enabled;
         for doc in &self.list {
-            doc.buffer.borrow_mut().set_forbidden_display(enabled && self.styled);
+            doc.view.buffer.borrow_mut().set_forbidden_display(enabled && self.styled);
         }
     }
 
     pub fn set_wrap_chars(&mut self, wrap_chars: Option<CoordType>) {
         self.wrap_chars = wrap_chars;
         for doc in &self.list {
-            let mut tb = doc.buffer.borrow_mut();
+            let mut tb = doc.view.buffer.borrow_mut();
             tb.set_wrap_chars(wrap_chars);
             if wrap_chars.is_some() {
                 tb.set_word_wrap(true);
@@ -209,9 +214,8 @@ impl DocumentManager {
     }
 
     pub fn add_untitled(&mut self) -> apperr::Result<&mut Document> {
-        let buffer = self.create_buffer()?;
         let mut doc = Document {
-            buffer,
+            view: self.create_view()?,
             path: None,
             dir: Default::default(),
             filename: Default::default(),
@@ -254,16 +258,13 @@ impl DocumentManager {
             return Ok(doc);
         }
 
-        let buffer = self.create_buffer()?;
-        {
-            if let Some(file) = &mut file {
-                let mut tb = buffer.borrow_mut();
-                tb.read_file(file, None)?;
-            }
+        let view = self.create_view()?;
+        if let Some(file) = &mut file {
+            view.buffer.borrow_mut().read_file(file, None)?;
         }
 
         let mut doc = Document {
-            buffer,
+            view,
             path: None,
             dir: None,
             filename: Default::default(),
@@ -276,7 +277,7 @@ impl DocumentManager {
         if let Some(active) = self.active()
             && active.path.is_none()
             && active.file_id.is_none()
-            && !active.buffer.borrow().is_dirty()
+            && !active.view.buffer.borrow().is_dirty()
         {
             // If the current document is a pristine Untitled document with no
             // name and no ID, replace it with the new document.
@@ -289,7 +290,7 @@ impl DocumentManager {
 
     pub fn reflow_all(&self) {
         for doc in &self.list {
-            let mut tb = doc.buffer.borrow_mut();
+            let mut tb = doc.view.buffer.borrow_mut();
             tb.reflow();
         }
     }
@@ -312,22 +313,27 @@ impl DocumentManager {
         File::create(path).map_err(apperr::Error::from)
     }
 
-    fn create_buffer(&self) -> apperr::Result<RcTextBuffer> {
+    fn create_view(&self) -> apperr::Result<RcTextBufferView> {
         let buffer = TextBuffer::new_rc(false)?;
         {
+            let settings = Settings::borrow();
             let mut tb = buffer.borrow_mut();
+            tb.set_auto_indent(settings.auto_indent);
+            tb.set_trim_auto_whitespace(settings.trim_auto_whitespace);
             tb.set_insert_final_newline(!cfg!(windows)); // As mandated by POSIX.
             tb.set_margin_enabled(true);
             tb.set_line_highlight_enabled(true);
             tb.set_ruby_display(self.styled);
             tb.set_forbidden_display(self.forbidden_display && self.styled);
-            tb.set_forbidden_rules(Settings::borrow().forbidden.clone());
+            tb.set_forbidden_rules(settings.forbidden.clone());
             tb.set_wrap_chars(self.wrap_chars);
             if self.wrap_chars.is_some() {
                 tb.set_word_wrap(true);
             }
         }
-        Ok(buffer)
+        let view = TextBufferView::new_rc(buffer);
+        view.set_scroll_beyond_last_line(Settings::borrow().scroll_beyond_last_line);
+        Ok(view)
     }
 }
 

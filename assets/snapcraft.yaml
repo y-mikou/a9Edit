@@ -1,6 +1,6 @@
 name: a9edit
 base: core24
-version: "2.0.0"
+version: "2.1.0"
 title: a9Edit
 summary: A text editor with Japanese writing support
 description: |

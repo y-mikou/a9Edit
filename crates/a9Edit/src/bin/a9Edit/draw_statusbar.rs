@@ -19,7 +19,7 @@ pub fn draw_messagebar(ctx: &mut Context, state: &State) {
         .documents
         .active()
         .and_then(|doc| {
-            let tb = doc.buffer.borrow();
+            let tb = doc.view.buffer.borrow();
             if tb.is_format_editing() {
                 return Some("書式記号表示中".to_string());
             }
@@ -50,7 +50,7 @@ pub fn draw_statusbar(ctx: &mut Context, state: &mut State) {
     ctx.attr_padding(Rect::two(0, 1));
 
     if let Some(doc) = state.documents.active() {
-        let mut tb = doc.buffer.borrow_mut();
+        let mut tb = doc.view.buffer.borrow_mut();
 
         ctx.table_next_row();
 
@@ -254,7 +254,7 @@ pub fn draw_dialog_language_change(ctx: &mut Context, state: &mut State) {
             ctx.inherit_focus();
 
             let auto_detect = doc.language_override.is_none();
-            let selected = if auto_detect { None } else { doc.buffer.borrow().language() };
+            let selected = if auto_detect { None } else { doc.view.buffer.borrow().language() };
 
             if ctx.list_item(auto_detect, loc(LocId::LanguageAutoDetect))
                 == ListSelection::Activated
@@ -287,7 +287,8 @@ pub fn draw_dialog_language_change(ctx: &mut Context, state: &mut State) {
 }
 
 pub fn draw_dialog_encoding_change(ctx: &mut Context, state: &mut State) {
-    let encoding = state.documents.active_mut().map_or("", |doc| doc.buffer.borrow().encoding());
+    let encoding =
+        state.documents.active_mut().map_or("", |doc| doc.view.buffer.borrow().encoding());
     let reopen = state.wants_encoding_change == StateEncodingChange::Reopen;
     let width = (ctx.size().width - 20).max(10);
     let height = (ctx.size().height - 10).max(10);
@@ -345,7 +346,7 @@ pub fn draw_dialog_encoding_change(ctx: &mut Context, state: &mut State) {
     {
         if reopen && doc.path.is_some() {
             let mut res = Ok(());
-            if doc.buffer.borrow().is_dirty() {
+            if doc.view.buffer.borrow().is_dirty() {
                 res = doc.save(None);
             }
             if res.is_ok() {
@@ -355,7 +356,7 @@ pub fn draw_dialog_encoding_change(ctx: &mut Context, state: &mut State) {
                 error_log_add(ctx, state, err);
             }
         } else {
-            doc.buffer.borrow_mut().set_encoding(encoding);
+            doc.view.buffer.borrow_mut().set_encoding(encoding);
         }
     }
 
@@ -406,7 +407,7 @@ pub fn draw_go_to_file(ctx: &mut Context, state: &mut State) {
             ctx.inherit_focus();
 
             if state.documents.update_active(|doc| {
-                let tb = doc.buffer.borrow();
+                let tb = doc.view.buffer.borrow();
 
                 ctx.styled_list_item_begin();
                 ctx.attr_overflow(Overflow::TruncateTail);

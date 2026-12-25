@@ -364,7 +364,7 @@ fn parse_wrap_chars(value: &OsStr) -> apperr::Result<CoordType> {
 fn handle_stdin(state: &mut State) -> apperr::Result<()> {
     if let Some(mut file) = sys::reopen_stdin_if_redirected()? {
         let doc = state.documents.add_untitled()?;
-        let mut tb = doc.buffer.borrow_mut();
+        let mut tb = doc.view.buffer.borrow_mut();
         tb.read_file(&mut file, None)?;
         tb.mark_as_dirty();
     } else if state.documents.len() == 0 {
@@ -400,7 +400,8 @@ fn draw(tui: &mut Tui, input: Option<input::Input>, state: &mut State) {
     draw_messagebar(ctx, state);
     draw_statusbar(ctx, state);
 
-    if state.wants_close {
+    // While the document is being saved via the file picker, hide the unsaved changes dialog.
+    if state.wants_close && state.wants_file_picker == StateFilePicker::None {
         draw_handle_wants_close(ctx, state);
     }
     if state.wants_exit {
@@ -475,7 +476,7 @@ fn draw(tui: &mut Tui, input: Option<input::Input>, state: &mut State) {
 
 fn draw_handle_wants_exit(_ctx: &mut Context, state: &mut State) {
     while let Some(doc) = state.documents.active() {
-        if doc.buffer.borrow().is_dirty() {
+        if doc.view.buffer.borrow().is_dirty() {
             state.wants_close = true;
             return;
         }
@@ -491,7 +492,7 @@ fn write_terminal_title<'a>(arena: &'a Arena, output: &mut BString<'a>, state: &
     let (filename, dirty) = state
         .documents
         .active()
-        .map_or(("", false), |d| (&d.filename, d.buffer.borrow().is_dirty()));
+        .map_or(("", false), |d| (&d.filename, d.view.buffer.borrow().is_dirty()));
 
     if filename == state.osc_title_file_status.filename
         && dirty == state.osc_title_file_status.dirty
@@ -794,7 +795,7 @@ mod wrap_args_tests {
             let mut state = State::new().unwrap();
             assert!(!handle_args_from(&mut state, args.into_iter().map(OsString::from)).unwrap());
             let doc = state.documents.add_untitled().unwrap();
-            let mut tb = doc.buffer.borrow_mut();
+            let mut tb = doc.view.buffer.borrow_mut();
             assert!(tb.is_word_wrap_enabled());
             tb.write_raw("あいうえお".as_bytes());
             tb.set_width(100);
@@ -827,7 +828,7 @@ mod wrap_args_tests {
                     } else {
                         state.documents.active().unwrap()
                     };
-                    let mut tb = doc.buffer.borrow_mut();
+                    let mut tb = doc.view.buffer.borrow_mut();
                     tb.set_margin_enabled(false);
                     tb.write_raw("あ｜漢字《かんじ》《《点》》う".as_bytes());
                     tb.set_width(80);
@@ -876,7 +877,7 @@ mod wrap_args_tests {
         handle_args_from(&mut state, ["--", "--styled"].map(OsString::from)).unwrap();
         let doc = state.documents.active().unwrap();
         assert_eq!(doc.filename, "--styled");
-        let mut tb = doc.buffer.borrow_mut();
+        let mut tb = doc.view.buffer.borrow_mut();
         tb.write_raw("｜漢字《かんじ》".as_bytes());
         tb.cursor_move_to_offset("｜".len());
         assert_eq!(tb.annotation_at_cursor(), None);
@@ -888,7 +889,7 @@ mod wrap_args_tests {
         handle_args_from(&mut state, ["--", "--forbidden-disp"].map(OsString::from)).unwrap();
         let doc = state.documents.active().unwrap();
         assert_eq!(doc.filename, "--forbidden-disp");
-        let mut tb = doc.buffer.borrow_mut();
+        let mut tb = doc.view.buffer.borrow_mut();
         tb.set_wrap_chars(Some(2));
         tb.set_word_wrap(true);
         tb.write_raw("あ｜漢字《かんじ》う".as_bytes());
@@ -903,6 +904,6 @@ mod wrap_args_tests {
         handle_args_from(&mut state, ["--", "--wrap=3"].map(OsString::from)).unwrap();
         let doc = state.documents.active().unwrap();
         assert_eq!(doc.filename, "--wrap=3");
-        assert!(!doc.buffer.borrow().is_word_wrap_enabled());
+        assert!(!doc.view.buffer.borrow().is_word_wrap_enabled());
     }
 }

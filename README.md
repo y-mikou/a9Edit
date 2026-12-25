@@ -1,7 +1,7 @@
 # a9Edit
 
 日本語の組版・推敲を意識したターミナル向けテキストエディタです。  
-[microsoft/edit](https://github.com/microsoft/edit)（2026/11/14 時点の `main` ブランチ）をベースに、次の 4 つの機能を追加しています。
+[microsoft/edit](https://github.com/microsoft/edit)（[`v2.1.0`](https://github.com/microsoft/edit/releases/tag/v2.1.0)）をベースに、次の 4 つの機能を追加しています。
 
 - **範囲選択ラッチ** — `Shift` を押し続けずに矢印キーで選択範囲を拡張
 - **折り返し文字数の指定** — 全角（日本語）文字数ベースでの表示折り返し
@@ -191,10 +191,13 @@
 
 ### トップレベル要素
 
-ルートは JSON オブジェクト（`{ ... }`）で、指定できる要素は次の 2 つです（どちらも任意）。
+ルートは JSON オブジェクト（`{ ... }`）で、次の要素を指定できます。いずれも任意です。
 
 | 要素名 | 型 | 役割 |
 | --- | --- | --- |
+| `editor.autoIndent` | 文字列 | `"keep"`（既定）で改行時に現在行のインデントを引き継ぎます。`"none"` で無効 |
+| `editor.trimAutoWhitespace` | 真偽値 | `true`（既定）で、編集箇所を移したときなどに未使用の自動インデントを取り除きます |
+| `editor.scrollBeyondLastLine` | 真偽値 | `true`（既定）で最終行より下に余白を表示できるようにします |
 | `files.associations` | オブジェクト | ファイル名パターンごとの**シンタックスハイライト（言語モード）**を指定 |
 | `forbidden` | オブジェクト | `--styled --forbidden-disp` かつ折り返し有効時の**禁則警告ルール**を指定 |
 
@@ -224,11 +227,11 @@
 ```
 
 <details>
-<summary>指定できる言語 ID 一覧（全 27 種）</summary>
+<summary>指定できる言語 ID 一覧</summary>
 
-存在しない言語 ID や文字列以外の値を指定するとエラーになります。
+`plaintext` を指定すると、一致するファイルの色分けが無効になります。存在しない言語 ID や文字列以外の値を指定するとエラーになります。
 
-`c`, `cpp`, `csharp`, `diff`, `fsharp`, `git-commit`, `git-rebase`, `go`, `ignore`, `java`, `javascript`, `json`, `lsh`, `lua`, `markdown`, `odin`, `powershell`, `properties`, `python`, `ruby`, `rust`, `shellscript`, `sql`, `toml`, `xml`, `yaml`, `zig`
+`c`, `cpp`, `csharp`, `diff`, `fish`, `fsharp`, `gas`, `git-commit`, `git-rebase`, `go`, `ignore`, `java`, `javascript`, `json`, `lsh`, `lua`, `makefile`, `markdown`, `odin`, `powershell`, `properties`, `python`, `ruby`, `rust`, `shellscript`, `sql`, `toml`, `xml`, `yaml`, `zig`
 
 </details>
 
