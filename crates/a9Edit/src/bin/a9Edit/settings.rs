@@ -94,10 +94,31 @@ impl Settings {
 fn parse_forbidden(value: &json::Value<'_>) -> apperr::Result<ForbiddenRules> {
     let object =
         value.as_object().ok_or(apperr::Error::SettingsInvalid("forbidden: expected an object"))?;
-    let mut rules = ForbiddenRules::default();
+    let mut rules = match object.get("preset") {
+        None => ForbiddenRules::default(),
+        Some(value) if value.as_str() == Some("bugs_alert") => ForbiddenRules::bugs_alert(),
+        Some(_) => {
+            return Err(apperr::Error::SettingsInvalid("forbidden.preset: expected bugs_alert"));
+        }
+    };
     for (key, target, error) in [
         ("line_start", &mut rules.line_start, "forbidden.line_start: expected a string"),
         ("line_end", &mut rules.line_end, "forbidden.line_end: expected a string"),
+        (
+            "wrapped_brackets",
+            &mut rules.wrapped_brackets,
+            "forbidden.wrapped_brackets: expected a string",
+        ),
+        (
+            "line_start_second",
+            &mut rules.line_start_second,
+            "forbidden.line_start_second: expected a string",
+        ),
+        (
+            "line_end_second",
+            &mut rules.line_end_second,
+            "forbidden.line_end_second: expected a string",
+        ),
         (
             "paragraph_start_allowed",
             &mut rules.paragraph_start_allowed,
@@ -107,6 +128,35 @@ fn parse_forbidden(value: &json::Value<'_>) -> apperr::Result<ForbiddenRules> {
         if let Some(value) = object.get(key) {
             *target = value.as_str().ok_or(apperr::Error::SettingsInvalid(error))?.to_string();
         }
+    }
+    for (key, target, error) in [
+        (
+            "wrap_boundaries_only",
+            &mut rules.wrap_boundaries_only,
+            "forbidden.wrap_boundaries_only: expected a boolean",
+        ),
+        (
+            "warn_odd_halfwidth",
+            &mut rules.warn_odd_halfwidth,
+            "forbidden.warn_odd_halfwidth: expected a boolean",
+        ),
+        (
+            "warn_ruby_overflow",
+            &mut rules.warn_ruby_overflow,
+            "forbidden.warn_ruby_overflow: expected a boolean",
+        ),
+    ] {
+        if let Some(value) = object.get(key) {
+            *target = value.as_bool().ok_or(apperr::Error::SettingsInvalid(error))?;
+        }
+    }
+    if let Some(value) = object.get("min_last_line_width") {
+        let width = value.as_number().filter(|width| {
+            width.fract() == 0.0 && *width >= 0.0 && *width < isize::MAX as f64 + 1.0
+        });
+        rules.min_last_line_width = width.ok_or(apperr::Error::SettingsInvalid(
+            "forbidden.min_last_line_width: expected a nonnegative integer",
+        ))? as isize;
     }
     if let Some(value) = object.get("inseparable") {
         let array = value.as_array().ok_or(apperr::Error::SettingsInvalid(
@@ -124,7 +174,21 @@ fn parse_forbidden(value: &json::Value<'_>) -> apperr::Result<ForbiddenRules> {
         }
     }
     if object.iter().any(|(key, _)| {
-        !["line_start", "line_end", "paragraph_start_allowed", "inseparable"].contains(key)
+        ![
+            "preset",
+            "line_start",
+            "line_end",
+            "paragraph_start_allowed",
+            "inseparable",
+            "wrapped_brackets",
+            "line_start_second",
+            "line_end_second",
+            "wrap_boundaries_only",
+            "min_last_line_width",
+            "warn_odd_halfwidth",
+            "warn_ruby_overflow",
+        ]
+        .contains(key)
     }) {
         return Err(apperr::Error::SettingsInvalid("forbidden: unknown key"));
     }
@@ -193,6 +257,19 @@ mod tests {
     }
 
     #[test]
+    fn forbidden_bugs_alert_settings_apply_overrides() {
+        let parsed =
+            rules(r#"{"preset":"bugs_alert","line_start_second":"","warn_odd_halfwidth":false}"#)
+                .unwrap();
+        assert!(parsed.wrap_boundaries_only);
+        assert!(parsed.wrapped_brackets.contains('<'));
+        assert!(parsed.line_start_second.is_empty());
+        assert!(!parsed.warn_odd_halfwidth);
+        assert!(parsed.warn_ruby_overflow);
+        assert_eq!(parsed.min_last_line_width, 6);
+    }
+
+    #[test]
     fn forbidden_settings_reject_wrong_types_and_invalid_sequences() {
         for text in [
             "null",
@@ -208,6 +285,10 @@ mod tests {
             r#"{"line_start":"\n"}"#,
             r#"{"inseparable":["a\nb"]}"#,
             r#"{"line_strat":"、"}"#,
+            r#"{"preset":"unknown"}"#,
+            r#"{"min_last_line_width":1.5}"#,
+            r#"{"min_last_line_width":-1}"#,
+            r#"{"warn_ruby_overflow":"true"}"#,
         ] {
             assert!(rules(text).is_err(), "{text}");
         }

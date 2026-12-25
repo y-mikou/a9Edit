@@ -767,17 +767,13 @@ impl TextBuffer {
         }
         let mut cells = Vec::new();
         if self.word_wrap_column > 0 {
-            let bases = if self.ruby_display {
-                self.ruby_line(start.offset)
-                    .ruby
+            let ruby_line = self.ruby_display.then(|| self.ruby_line(start.offset));
+            let annotations = ruby_line.as_ref().map_or(&[][..], |line| line.ruby.as_slice());
+            if self.forbidden_rules.is_none()
+                && !annotations
                     .iter()
-                    .filter(|ruby| matches!(ruby.kind, ruby::AnnotationKind::Ruby(_)))
-                    .map(|ruby| ruby.base.clone())
-                    .collect::<Vec<_>>()
-            } else {
-                Vec::new()
-            };
-            if self.forbidden_rules.is_none() && bases.is_empty() {
+                    .any(|ruby| matches!(ruby.kind, ruby::AnnotationKind::Ruby(_)))
+            {
                 return Rc::new(Vec::new());
             }
             let default_rules = ForbiddenRules::default();
@@ -810,7 +806,8 @@ impl TextBuffer {
                 }
                 cursor = next;
             }
-            let warnings = Rc::new(forbidden::warnings(&cells, rules, &bases));
+            let warnings =
+                Rc::new(forbidden::warnings(&cells, rules, annotations, self.word_wrap_column));
             self.warning_cache.borrow_mut().lines.insert(start.offset, warnings.clone());
             return warnings;
         }
@@ -4879,6 +4876,7 @@ mod tests {
             line_end: "（".to_string(),
             paragraph_start_allowed: "（".to_string(),
             inseparable: sequences.iter().map(|text| text.to_string()).collect(),
+            ..Default::default()
         })));
         buf.set_wrap_chars(Some(width));
         buf.set_word_wrap(true);
@@ -4906,6 +4904,34 @@ mod tests {
         buf.set_width(80);
         buf.cursor_move_to_offset("あい".len());
         assert_eq!(buf.forbidden_warning_at_cursor(), None);
+    }
+
+    #[test]
+    fn forbidden_bugs_alert_preset_checks_display_rows_and_ruby() {
+        for (source, offset, expected) in [
+            ("「あい。", 0, "行末2文字目禁則"),
+            ("「あい。", "「あい".len(), "行頭2文字目禁則"),
+            ("「あい。", "「あい".len(), "最終行僅少"),
+            ("あい〈う", "あい".len(), "括弧行頭"),
+            ("あいーう", "あい".len(), "行頭禁則"),
+            ("あ〝いう", "あ".len(), "行末禁則"),
+            ("a", 0, "半角奇数"),
+            ("あ｜漢《かんじ》", "あ｜".len(), "ルビの読み"),
+        ] {
+            let mut buf = forbidden_buffer(source, 2, &[]);
+            buf.set_forbidden_rules(Some(Rc::new(ForbiddenRules::bugs_alert())));
+            buf.cursor_move_to_offset(offset);
+            let warning = buf.forbidden_warning_at_cursor();
+            assert!(
+                warning.as_deref().is_some_and(|warning| warning.contains(expected)),
+                "{source}: expected {expected}, got {warning:?}"
+            );
+        }
+
+        let mut buf = forbidden_buffer("。（", 2, &[]);
+        buf.set_forbidden_rules(Some(Rc::new(ForbiddenRules::bugs_alert())));
+        let start = buf.goto_line_start(buf.cursor, 0);
+        assert!(buf.forbidden_line_warnings(start).is_empty());
     }
 
     #[test]
